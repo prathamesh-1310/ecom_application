@@ -1,7 +1,7 @@
 {
   "version": "1.0",
   "appName": "AURELIA_FINE_PIERCING_JEWELRY",
-  "createdAt": "2026-10-09T18:48:58.061Z",
+  "createdAt": "2026-12-02T17:35:50.541Z",
   "createdBy": "Automated System Scheduler (24h Routine)",
   "isAutomated": true,
   "counts": {
@@ -11,7 +11,7 @@
     "subcategories": 6,
     "products": 4,
     "productVariants": 2,
-    "productImages": 4,
+    "productImages": 6,
     "productPricingRules": 4,
     "carts": 5,
     "cartItems": 1,
@@ -25,10 +25,10 @@
     "supportRequests": 0,
     "policyVersions": 3,
     "policyAcceptances": 7,
-    "banners": 3,
+    "banners": 4,
     "b2bApplications": 2
   },
-  "totalRecords": 78,
+  "totalRecords": 81,
   "data": {
     "users": [
       {
@@ -183,10 +183,10 @@
       {
         "id": "6d1fcf1f-ed56-48d0-bd0b-86686d55f80a",
         "name": "Studio Tools & Equipment",
-        "slug": "studio-tools",
+        "slug": "studio-tools-equipment",
         "description": "Professional grade sterile piercing needles, forceps, and sterilizers.",
         "image": "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=800&q=80",
-        "visibility": "BOTH",
+        "visibility": "B2B",
         "status": "ACTIVE",
         "createdAt": "2026-08-25T17:55:05.590Z"
       },
@@ -206,7 +206,7 @@
         "slug": "studio-furniture",
         "description": "sample",
         "image": "",
-        "visibility": "BOTH",
+        "visibility": "B2B",
         "status": "ACTIVE",
         "createdAt": "2026-10-09T18:18:53.411Z"
       }
@@ -312,7 +312,7 @@
         "hygieneNotice": "Non-returnable & non-refundable body jewelry item.",
         "status": "ACTIVE",
         "createdAt": "2026-08-25T17:55:05.602Z",
-        "updatedAt": "2026-09-05T17:43:16.764Z"
+        "updatedAt": "2026-10-10T09:51:41.174Z"
       },
       {
         "id": "47a6bc6b-5e14-4453-90a7-ff706537c9c2",
@@ -399,16 +399,28 @@
         "displayOrder": 1
       },
       {
-        "id": "16e07ab3-fa6f-4d18-979a-cc816c965c34",
+        "id": "518dd6ca-d652-4ebb-8abc-3fd56e2894f9",
+        "productId": "47a6bc6b-5e14-4453-90a7-ff706537c9c2",
+        "imageUrl": "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=800&q=80",
+        "displayOrder": 0
+      },
+      {
+        "id": "f1cc030b-605a-44f3-b066-4754377eb415",
         "productId": "18b9b7b6-0f49-4a8f-9d9a-bde7e8a0e895",
         "imageUrl": "https://images.unsplash.com/photo-1605100804763-247f67b3557e?auto=format&fit=crop&w=800&q=80",
         "displayOrder": 0
       },
       {
-        "id": "518dd6ca-d652-4ebb-8abc-3fd56e2894f9",
-        "productId": "47a6bc6b-5e14-4453-90a7-ff706537c9c2",
-        "imageUrl": "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=800&q=80",
-        "displayOrder": 0
+        "id": "b4a1e498-e13e-44b6-81f2-0697cca3e148",
+        "productId": "18b9b7b6-0f49-4a8f-9d9a-bde7e8a0e895",
+        "imageUrl": "http://localhost:5000/uploads/files-1791625898574-381358745.jpg",
+        "displayOrder": 1
+      },
+      {
+        "id": "aef30929-c69f-4574-8a76-99fa914dde76",
+        "productId": "18b9b7b6-0f49-4a8f-9d9a-bde7e8a0e895",
+        "imageUrl": "http://localhost:5000/uploads/files-1791625898607-980052357.jpg",
+        "displayOrder": 2
       }
     ],
     "productPricingRules": [
@@ -1000,6 +1012,20 @@
         "endDate": null,
         "status": "ACTIVE",
         "createdAt": "2026-10-02T04:25:18.995Z"
+      },
+      {
+        "id": "7117d3e1-2f7d-41b5-96e5-406c624043f5",
+        "title": "Summer Sale Active",
+        "subtitle": "Up to 30% off",
+        "image": "http://localhost:5000/uploads/file-1791623355752-268804407.jpg",
+        "link": null,
+        "visibility": "BOTH",
+        "platform": "BOTH",
+        "displayOrder": 1,
+        "startDate": null,
+        "endDate": null,
+        "status": "ACTIVE",
+        "createdAt": "2026-10-10T09:09:20.061Z"
       }
     ],
     "b2bApplications": [
@@ -1033,5 +1059,5 @@
       }
     ]
   },
-  "checksum": "9ec01496fa4282357ed3ee234aec6925ac175352f57302948ea1a39e5ec52cd8"
+  "checksum": "c6bd5b4dfb696877e8b9264cd501d59b7f83b90f50f66c621555c47eee5ec030"
 }

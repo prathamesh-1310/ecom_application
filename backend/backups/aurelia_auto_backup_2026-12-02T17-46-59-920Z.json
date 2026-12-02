@@ -1,34 +1,34 @@
 {
   "version": "1.0",
   "appName": "AURELIA_FINE_PIERCING_JEWELRY",
-  "createdAt": "2026-10-09T17:55:46.573Z",
+  "createdAt": "2026-12-02T17:46:59.975Z",
   "createdBy": "Automated System Scheduler (24h Routine)",
   "isAutomated": true,
   "counts": {
     "users": 8,
     "addresses": 1,
-    "categories": 3,
+    "categories": 4,
     "subcategories": 6,
     "products": 4,
     "productVariants": 2,
-    "productImages": 4,
+    "productImages": 6,
     "productPricingRules": 4,
     "carts": 5,
     "cartItems": 1,
     "wishlists": 0,
     "wishlistItems": 0,
-    "orders": 7,
-    "orderItems": 9,
-    "payments": 7,
+    "orders": 8,
+    "orderItems": 10,
+    "payments": 8,
     "coupons": 1,
     "reviews": 0,
     "supportRequests": 0,
     "policyVersions": 3,
-    "policyAcceptances": 7,
-    "banners": 3,
+    "policyAcceptances": 8,
+    "banners": 4,
     "b2bApplications": 2
   },
-  "totalRecords": 77,
+  "totalRecords": 85,
   "data": {
     "users": [
       {
@@ -176,15 +176,17 @@
         "slug": "piercing-jewelry",
         "description": "Fine solid gold, implant grade titanium, and sterling silver piercing jewelry.",
         "image": "https://images.unsplash.com/photo-1535632066927-ab7c9ab60908?auto=format&fit=crop&w=800&q=80",
+        "visibility": "BOTH",
         "status": "ACTIVE",
         "createdAt": "2026-08-25T17:55:05.584Z"
       },
       {
         "id": "6d1fcf1f-ed56-48d0-bd0b-86686d55f80a",
         "name": "Studio Tools & Equipment",
-        "slug": "studio-tools",
+        "slug": "studio-tools-equipment",
         "description": "Professional grade sterile piercing needles, forceps, and sterilizers.",
         "image": "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=800&q=80",
+        "visibility": "B2B",
         "status": "ACTIVE",
         "createdAt": "2026-08-25T17:55:05.590Z"
       },
@@ -194,8 +196,19 @@
         "slug": "after-cares",
         "description": "sample test",
         "image": "",
+        "visibility": "BOTH",
         "status": "ACTIVE",
         "createdAt": "2026-09-27T05:34:59.937Z"
+      },
+      {
+        "id": "7cc2a60a-f35f-42ce-a234-2768be7f5697",
+        "name": "Studio furniture ",
+        "slug": "studio-furniture",
+        "description": "sample",
+        "image": "",
+        "visibility": "B2B",
+        "status": "ACTIVE",
+        "createdAt": "2026-10-09T18:18:53.411Z"
       }
     ],
     "subcategories": [
@@ -299,7 +312,7 @@
         "hygieneNotice": "Non-returnable & non-refundable body jewelry item.",
         "status": "ACTIVE",
         "createdAt": "2026-08-25T17:55:05.602Z",
-        "updatedAt": "2026-09-05T17:43:16.764Z"
+        "updatedAt": "2026-10-10T09:51:41.174Z"
       },
       {
         "id": "47a6bc6b-5e14-4453-90a7-ff706537c9c2",
@@ -386,16 +399,28 @@
         "displayOrder": 1
       },
       {
-        "id": "16e07ab3-fa6f-4d18-979a-cc816c965c34",
+        "id": "518dd6ca-d652-4ebb-8abc-3fd56e2894f9",
+        "productId": "47a6bc6b-5e14-4453-90a7-ff706537c9c2",
+        "imageUrl": "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=800&q=80",
+        "displayOrder": 0
+      },
+      {
+        "id": "f1cc030b-605a-44f3-b066-4754377eb415",
         "productId": "18b9b7b6-0f49-4a8f-9d9a-bde7e8a0e895",
         "imageUrl": "https://images.unsplash.com/photo-1605100804763-247f67b3557e?auto=format&fit=crop&w=800&q=80",
         "displayOrder": 0
       },
       {
-        "id": "518dd6ca-d652-4ebb-8abc-3fd56e2894f9",
-        "productId": "47a6bc6b-5e14-4453-90a7-ff706537c9c2",
-        "imageUrl": "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=800&q=80",
-        "displayOrder": 0
+        "id": "b4a1e498-e13e-44b6-81f2-0697cca3e148",
+        "productId": "18b9b7b6-0f49-4a8f-9d9a-bde7e8a0e895",
+        "imageUrl": "http://localhost:5000/uploads/files-1791625898574-381358745.jpg",
+        "displayOrder": 1
+      },
+      {
+        "id": "aef30929-c69f-4574-8a76-99fa914dde76",
+        "productId": "18b9b7b6-0f49-4a8f-9d9a-bde7e8a0e895",
+        "imageUrl": "http://localhost:5000/uploads/files-1791625898607-980052357.jpg",
+        "displayOrder": 2
       }
     ],
     "productPricingRules": [
@@ -647,6 +672,29 @@
         "policyAcceptedIp": "::1",
         "createdAt": "2026-09-27T05:10:13.668Z",
         "updatedAt": "2026-09-27T05:26:55.623Z"
+      },
+      {
+        "id": "99a4d15c-c49b-4b37-baed-2edc7f0f2c04",
+        "userId": "a4779e3f-4b3b-4f5d-9de3-658caddcd5ad",
+        "platform": "RETAIL",
+        "orderNumber": "ORD-1796233106103-6269",
+        "subtotal": 1299,
+        "discount": 0,
+        "shippingCharge": 99,
+        "tax": 38.97,
+        "totalAmount": 1436.97,
+        "paymentStatus": "Paid",
+        "orderStatus": "Confirmed",
+        "shippingStatus": "Not Shipped",
+        "shippingAddressJson": "{\"fullName\":\"Elena Rostova\",\"email\":\"elena@example.com\",\"phone\":\"+91 9812345678\",\"addressLine1\":\"101 Jewelry Lane, Marine Drive\",\"city\":\"Mumbai\",\"state\":\"Maharashtra\",\"postalCode\":\"400020\"}",
+        "billingAddressJson": "{\"fullName\":\"Elena Rostova\",\"email\":\"elena@example.com\",\"phone\":\"+91 9812345678\",\"addressLine1\":\"101 Jewelry Lane, Marine Drive\",\"addressLine2\":\"Apt 4B\",\"city\":\"Mumbai\",\"state\":\"Maharashtra\",\"country\":\"India\",\"postalCode\":\"400020\"}",
+        "trackingNumber": null,
+        "policyVersion": "1.0",
+        "policyAccepted": true,
+        "policyAcceptedAt": "2026-12-02T17:38:26.103Z",
+        "policyAcceptedIp": "::1",
+        "createdAt": "2026-12-02T17:38:26.106Z",
+        "updatedAt": "2026-12-02T17:38:26.143Z"
       }
     ],
     "orderItems": [
@@ -748,6 +796,17 @@
         "quantity": 3,
         "unitPrice": 4499,
         "totalPrice": 13497
+      },
+      {
+        "id": "6d11cb12-9ada-4283-862c-d96a5a0e0280",
+        "orderId": "99a4d15c-c49b-4b37-baed-2edc7f0f2c04",
+        "productId": "18b9b7b6-0f49-4a8f-9d9a-bde7e8a0e895",
+        "variantId": null,
+        "productName": "Celeste Titanium Opal Flat Back Labret",
+        "sku": "JW-LAB-002",
+        "quantity": 1,
+        "unitPrice": 1299,
+        "totalPrice": 1299
       }
     ],
     "payments": [
@@ -827,6 +886,17 @@
         "paymentMethod": "Razorpay / Online",
         "responseData": null,
         "createdAt": "2026-09-27T05:10:13.692Z"
+      },
+      {
+        "id": "781a8a29-c26f-4e49-b491-21ec3127bf70",
+        "orderId": "99a4d15c-c49b-4b37-baed-2edc7f0f2c04",
+        "gateway": "Razorpay",
+        "transactionId": "pay_mock_1796233106137",
+        "amount": 1436.97,
+        "status": "Captured",
+        "paymentMethod": "Razorpay / Online",
+        "responseData": null,
+        "createdAt": "2026-12-02T17:38:26.123Z"
       }
     ],
     "coupons": [
@@ -943,6 +1013,15 @@
         "acceptedAt": "2026-09-27T05:10:13.662Z",
         "ipAddress": "::1",
         "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36 Edg/153.0.0.0"
+      },
+      {
+        "id": "04d01359-2c7e-41c3-bda8-4c9b18bb8013",
+        "orderId": "99a4d15c-c49b-4b37-baed-2edc7f0f2c04",
+        "userId": "a4779e3f-4b3b-4f5d-9de3-658caddcd5ad",
+        "policyVersionId": null,
+        "acceptedAt": "2026-12-02T17:38:26.103Z",
+        "ipAddress": "::1",
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0"
       }
     ],
     "banners": [
@@ -987,6 +1066,20 @@
         "endDate": null,
         "status": "ACTIVE",
         "createdAt": "2026-10-02T04:25:18.995Z"
+      },
+      {
+        "id": "7117d3e1-2f7d-41b5-96e5-406c624043f5",
+        "title": "Summer Sale Active",
+        "subtitle": "Up to 30% off",
+        "image": "http://localhost:5000/uploads/file-1791623355752-268804407.jpg",
+        "link": null,
+        "visibility": "BOTH",
+        "platform": "BOTH",
+        "displayOrder": 1,
+        "startDate": null,
+        "endDate": null,
+        "status": "ACTIVE",
+        "createdAt": "2026-10-10T09:09:20.061Z"
       }
     ],
     "b2bApplications": [
@@ -1020,5 +1113,5 @@
       }
     ]
   },
-  "checksum": "1806ac33d02a82aa92ae455633c2f58b117beaaa79fe6b106ee81f267cdea9bb"
+  "checksum": "6119a6783b5d5a0464066a2aa2c3dcfc73d5945b1508d077a9e5d5b1f02b2943"
 }
