@@ -60,9 +60,10 @@ export const generateOrderInvoicePdf = async (order, res) => {
   doc.rect(35, y, 255, 92).fillAndStroke('#FDFCF7', '#E5D3B3');
   doc.fillColor(goldColor).fontSize(9).font('Helvetica-Bold').text('BILLED TO & SHIPPING ADDRESS', 45, y + 8);
   
-  const ship = typeof order.shippingAddress === 'string' 
-    ? JSON.parse(order.shippingAddress || '{}') 
-    : (order.shippingAddress || {});
+  const shipRaw = order.shippingAddressJson || order.shippingAddress;
+  const ship = typeof shipRaw === 'string' 
+    ? JSON.parse(shipRaw || '{}') 
+    : (shipRaw || {});
   const user = order.user || {};
 
   doc.fillColor(darkOnyx).fontSize(8.5).font('Helvetica-Bold').text(ship.fullName || user.name || 'Valued Customer', 45, y + 22);

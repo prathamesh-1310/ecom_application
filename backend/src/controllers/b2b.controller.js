@@ -1,4 +1,5 @@
 import prisma from '../config/prisma.js';
+import { notifyB2BStatusUpdated } from '../services/email.service.js';
 
 export const getB2BApplications = async (req, res) => {
   try {
@@ -52,12 +53,14 @@ export const updateB2BStatus = async (req, res) => {
     });
 
     // Update user status
-    await prisma.user.update({
+    const updatedUser = await prisma.user.update({
       where: { id: application.userId },
       data: {
         b2bApprovalStatus: status,
       },
     });
+
+    notifyB2BStatusUpdated(updatedUser, updatedApp);
 
     return res.json({
       success: true,

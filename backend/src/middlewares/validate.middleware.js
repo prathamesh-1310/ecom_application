@@ -7,6 +7,15 @@ export const registerSchema = z.object({
   phone: z.string().optional(),
 });
 
+export const verifyOtpSchema = z.object({
+  email: z.string().email('Invalid email address'),
+  otp: z.string().regex(/^\d{6}$/, 'OTP must be a 6-digit numeric code'),
+});
+
+export const resendOtpSchema = z.object({
+  email: z.string().email('Invalid email address'),
+});
+
 export const registerB2BSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
   email: z.string().email('Invalid email address'),

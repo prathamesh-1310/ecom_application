@@ -43,7 +43,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 
 export const AdminDashboard = () => {
-  const { user, login, logout } = useAuth();
+  const { user, token, login, logout } = useAuth();
   const { showToast } = useToast();
   const [activeTab, setActiveTab] = useState('overview'); // overview, categories, products, b2b_apps, orders, support, banners
   const [stats, setStats] = useState(null);
@@ -1936,7 +1936,7 @@ export const AdminDashboard = () => {
 
                           {/* PDF Invoice Button */}
                           <a
-                            href={`/api/orders/${ord.id}/pdf`}
+                            href={`/api/orders/${ord.id}/pdf${token ? `?token=${encodeURIComponent(token)}` : ''}`}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="bg-gold-500 text-onyx-950 hover:bg-gold-400 font-bold px-3 py-1.5 rounded transition-all shadow flex items-center gap-1.5 text-xs"

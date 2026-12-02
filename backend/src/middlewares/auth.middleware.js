@@ -5,7 +5,7 @@ import { JWT_SECRET } from '../config/jwt.js';
 export const authenticateToken = async (req, res, next) => {
   try {
     const authHeader = req.headers['authorization'];
-    const token = authHeader && authHeader.split(' ')[1];
+    const token = (authHeader && authHeader.split(' ')[1]) || req.query.token;
 
     if (!token) {
       return res.status(401).json({ success: false, message: 'Access token required' });
@@ -32,6 +32,36 @@ export const authenticateToken = async (req, res, next) => {
     next();
   } catch (error) {
     return res.status(403).json({ success: false, message: 'Invalid or expired token', error: error.message });
+  }
+};
+
+export const optionalAuthenticateToken = async (req, res, next) => {
+  try {
+    const authHeader = req.headers['authorization'];
+    const token = (authHeader && authHeader.split(' ')[1]) || req.query.token;
+
+    if (token) {
+      const decoded = jwt.verify(token, JWT_SECRET);
+      const user = await prisma.user.findUnique({
+        where: { id: decoded.userId },
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          role: true,
+          b2bApprovalStatus: true,
+          companyName: true,
+        },
+      });
+
+      if (user) {
+        req.user = user;
+      }
+    }
+    next();
+  } catch (error) {
+    // If token is invalid or expired, continue without attaching req.user
+    next();
   }
 };
 

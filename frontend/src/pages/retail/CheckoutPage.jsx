@@ -9,7 +9,7 @@ import { useToast } from '../../context/ToastContext';
 
 export const CheckoutPage = () => {
   const { cart, platform, fetchCart } = useCart();
-  const { user, login } = useAuth();
+  const { user, token, login } = useAuth();
   const navigate = useNavigate();
   const { showToast } = useToast();
 
@@ -122,7 +122,7 @@ export const CheckoutPage = () => {
 
         <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
           <a
-            href={`/api/orders/${orderComplete.id}/pdf`}
+            href={`/api/orders/${orderComplete.id}/pdf${token ? `?token=${encodeURIComponent(token)}` : ''}`}
             target="_blank"
             rel="noopener noreferrer"
             className="bg-gold-500 text-onyx-950 font-bold px-6 py-3 rounded text-xs uppercase tracking-wider hover:bg-gold-400 transition-all shadow-lg flex items-center gap-2"

@@ -1,8 +1,297 @@
+import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import prisma from '../config/prisma.js';
 import { JWT_SECRET } from '../config/jwt.js';
 import { handleServerError } from '../utils/errorHandler.js';
+import { notifyRetailWelcome, notifyB2BRegistered, sendRegistrationOtpEmail } from '../services/email.service.js';
+
+const OTP_PURPOSE_RETAIL_SIGNUP = 'RETAIL_SIGNUP';
+const OTP_EXPIRY_MINUTES = 15;
+const OTP_EXPIRY_MS = OTP_EXPIRY_MINUTES * 60 * 1000;
+const OTP_RESEND_COOLDOWN_SECONDS = 30;
+const OTP_MAX_ATTEMPTS = 5;
+
+const generateSixDigitOtp = () => crypto.randomInt(100000, 1000000).toString();
+
+export const requestRetailOtp = async (req, res) => {
+  try {
+    const { name, email, password, phone } = req.body;
+    const normalizedEmail = email.trim().toLowerCase();
+
+    const existingUser = await prisma.user.findUnique({ where: { email: normalizedEmail } });
+    if (existingUser) {
+      return res.status(400).json({ success: false, message: 'User with this email already exists' });
+    }
+
+    const existingOtp = await prisma.emailOtp.findUnique({
+      where: {
+        email_purpose: {
+          email: normalizedEmail,
+          purpose: OTP_PURPOSE_RETAIL_SIGNUP,
+        },
+      },
+    });
+
+    if (existingOtp) {
+      const elapsedSeconds = Math.floor((Date.now() - new Date(existingOtp.lastSentAt).getTime()) / 1000);
+      if (elapsedSeconds < OTP_RESEND_COOLDOWN_SECONDS) {
+        const retryAfterSeconds = OTP_RESEND_COOLDOWN_SECONDS - elapsedSeconds;
+        return res.status(429).json({
+          success: false,
+          message: `Please wait ${retryAfterSeconds}s before requesting another verification OTP.`,
+          retryAfterSeconds,
+        });
+      }
+    }
+
+    const otp = generateSixDigitOtp();
+    const [otpHash, passwordHash] = await Promise.all([bcrypt.hash(otp, 10), bcrypt.hash(password, 10)]);
+    const expiresAt = new Date(Date.now() + OTP_EXPIRY_MS);
+    const now = new Date();
+
+    const payloadJson = JSON.stringify({
+      name: name.trim(),
+      phone: phone ? phone.trim() : null,
+      passwordHash,
+    });
+
+    await prisma.emailOtp.upsert({
+      where: {
+        email_purpose: {
+          email: normalizedEmail,
+          purpose: OTP_PURPOSE_RETAIL_SIGNUP,
+        },
+      },
+      update: {
+        otpHash,
+        payloadJson,
+        attempts: 0,
+        expiresAt,
+        lastSentAt: now,
+        resendCount: existingOtp ? existingOtp.resendCount + 1 : 0,
+      },
+      create: {
+        email: normalizedEmail,
+        purpose: OTP_PURPOSE_RETAIL_SIGNUP,
+        otpHash,
+        payloadJson,
+        attempts: 0,
+        resendCount: 0,
+        expiresAt,
+        lastSentAt: now,
+      },
+    });
+
+    const mailResult = await sendRegistrationOtpEmail({
+      name: name.trim(),
+      email: normalizedEmail,
+      otp,
+      expiresInMinutes: OTP_EXPIRY_MINUTES,
+      isResend: false,
+    });
+
+    if (!mailResult?.success && !mailResult?.mock) {
+      return res.status(500).json({
+        success: false,
+        message: 'Could not send verification OTP email. Please check your email address and try again.',
+      });
+    }
+
+    return res.json({
+      success: true,
+      message: `A 6-digit verification OTP has been sent to ${normalizedEmail}. It expires in ${OTP_EXPIRY_MINUTES} minutes.`,
+      email: normalizedEmail,
+      expiresAt: expiresAt.toISOString(),
+      expiresInMinutes: OTP_EXPIRY_MINUTES,
+      resendCooldownSeconds: OTP_RESEND_COOLDOWN_SECONDS,
+    });
+  } catch (error) {
+    return handleServerError(res, error, 'Failed to send verification OTP');
+  }
+};
+
+export const resendRetailOtp = async (req, res) => {
+  try {
+    const normalizedEmail = req.body.email.trim().toLowerCase();
+
+    const existingUser = await prisma.user.findUnique({ where: { email: normalizedEmail } });
+    if (existingUser) {
+      return res.status(400).json({ success: false, message: 'Account with this email already exists. Please sign in.' });
+    }
+
+    const record = await prisma.emailOtp.findUnique({
+      where: {
+        email_purpose: {
+          email: normalizedEmail,
+          purpose: OTP_PURPOSE_RETAIL_SIGNUP,
+        },
+      },
+    });
+
+    if (!record) {
+      return res.status(404).json({
+        success: false,
+        message: 'No pending account setup found for this email. Please submit your registration details again.',
+      });
+    }
+
+    const elapsedSeconds = Math.floor((Date.now() - new Date(record.lastSentAt).getTime()) / 1000);
+    if (elapsedSeconds < OTP_RESEND_COOLDOWN_SECONDS) {
+      const retryAfterSeconds = OTP_RESEND_COOLDOWN_SECONDS - elapsedSeconds;
+      return res.status(429).json({
+        success: false,
+        message: `Please wait ${retryAfterSeconds}s before requesting a new OTP.`,
+        retryAfterSeconds,
+      });
+    }
+
+    const otp = generateSixDigitOtp();
+    const otpHash = await bcrypt.hash(otp, 10);
+    const expiresAt = new Date(Date.now() + OTP_EXPIRY_MS);
+    const now = new Date();
+
+    let parsedPayload = {};
+    try {
+      parsedPayload = JSON.parse(record.payloadJson || '{}');
+    } catch {
+      parsedPayload = {};
+    }
+
+    await prisma.emailOtp.update({
+      where: { id: record.id },
+      data: {
+        otpHash,
+        attempts: 0,
+        expiresAt,
+        lastSentAt: now,
+        resendCount: record.resendCount + 1,
+      },
+    });
+
+    const mailResult = await sendRegistrationOtpEmail({
+      name: parsedPayload.name || 'Valued Guest',
+      email: normalizedEmail,
+      otp,
+      expiresInMinutes: OTP_EXPIRY_MINUTES,
+      isResend: true,
+    });
+
+    if (!mailResult?.success && !mailResult?.mock) {
+      return res.status(500).json({
+        success: false,
+        message: 'Could not send new verification OTP email. Please try again.',
+      });
+    }
+
+    return res.json({
+      success: true,
+      message: `A new 6-digit verification OTP has been sent to ${normalizedEmail}. Valid for ${OTP_EXPIRY_MINUTES} minutes.`,
+      email: normalizedEmail,
+      expiresAt: expiresAt.toISOString(),
+      expiresInMinutes: OTP_EXPIRY_MINUTES,
+      resendCooldownSeconds: OTP_RESEND_COOLDOWN_SECONDS,
+    });
+  } catch (error) {
+    return handleServerError(res, error, 'Failed to resend verification OTP');
+  }
+};
+
+export const verifyRetailOtp = async (req, res) => {
+  try {
+    const normalizedEmail = req.body.email.trim().toLowerCase();
+    const submittedOtp = req.body.otp.trim();
+
+    const record = await prisma.emailOtp.findUnique({
+      where: {
+        email_purpose: {
+          email: normalizedEmail,
+          purpose: OTP_PURPOSE_RETAIL_SIGNUP,
+        },
+      },
+    });
+
+    if (!record) {
+      return res.status(400).json({
+        success: false,
+        message: 'No pending OTP verification found. Please enter your details and request a new OTP.',
+      });
+    }
+
+    if (new Date() > new Date(record.expiresAt)) {
+      return res.status(400).json({
+        success: false,
+        expired: true,
+        message: 'Your verification OTP has expired (15-minute validity). Please request a new OTP.',
+      });
+    }
+
+    if (record.attempts >= OTP_MAX_ATTEMPTS) {
+      return res.status(429).json({
+        success: false,
+        locked: true,
+        message: 'Maximum OTP verification attempts exceeded. Please request a new OTP.',
+      });
+    }
+
+    const isOtpValid = await bcrypt.compare(submittedOtp, record.otpHash);
+    if (!isOtpValid) {
+      const updatedAttempts = record.attempts + 1;
+      await prisma.emailOtp.update({
+        where: { id: record.id },
+        data: { attempts: updatedAttempts },
+      });
+      const remainingAttempts = Math.max(0, OTP_MAX_ATTEMPTS - updatedAttempts);
+      return res.status(400).json({
+        success: false,
+        remainingAttempts,
+        locked: remainingAttempts === 0,
+        message:
+          remainingAttempts > 0
+            ? `Invalid OTP code. You have ${remainingAttempts} attempt(s) remaining.`
+            : 'Invalid OTP code. Maximum attempts reached — please request a new OTP.',
+      });
+    }
+
+    const existingUser = await prisma.user.findUnique({ where: { email: normalizedEmail } });
+    if (existingUser) {
+      await prisma.emailOtp.delete({ where: { id: record.id } });
+      return res.status(400).json({ success: false, message: 'User with this email already exists' });
+    }
+
+    const payload = JSON.parse(record.payloadJson);
+
+    const user = await prisma.user.create({
+      data: {
+        name: payload.name,
+        email: normalizedEmail,
+        passwordHash: payload.passwordHash,
+        phone: payload.phone || null,
+        role: 'RETAIL_CUSTOMER',
+      },
+    });
+
+    await prisma.emailOtp.delete({ where: { id: record.id } });
+
+    const token = jwt.sign({ userId: user.id, role: user.role }, JWT_SECRET, { expiresIn: '7d' });
+
+    notifyRetailWelcome(user);
+
+    return res.status(201).json({
+      success: true,
+      message: 'Email verified and account created successfully',
+      token,
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+      },
+    });
+  } catch (error) {
+    return handleServerError(res, error, 'OTP verification failed');
+  }
+};
 
 export const registerRetail = async (req, res) => {
   try {
@@ -33,6 +322,8 @@ export const registerRetail = async (req, res) => {
       JWT_SECRET,
       { expiresIn: '7d' }
     );
+
+    notifyRetailWelcome(user);
 
     return res.status(201).json({
       success: true,
@@ -84,7 +375,7 @@ export const registerB2B = async (req, res) => {
     });
 
     // Record B2B application
-    await prisma.b2BApplication.create({
+    const application = await prisma.b2BApplication.create({
       data: {
         userId: user.id,
         companyName,
@@ -118,6 +409,8 @@ export const registerB2B = async (req, res) => {
       JWT_SECRET,
       { expiresIn: '7d' }
     );
+
+    notifyB2BRegistered(user, application);
 
     return res.status(201).json({
       success: true,

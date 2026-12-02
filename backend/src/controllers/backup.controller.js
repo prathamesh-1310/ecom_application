@@ -3,6 +3,7 @@ import path from 'path';
 import crypto from 'crypto';
 import prisma from '../config/prisma.js';
 import { getSchedulerStatus } from '../services/backupScheduler.js';
+import { notifyAdminSystemRestore } from '../services/email.service.js';
 
 // Absolute directory path for storing backup files
 const BACKUP_DIR = path.resolve(process.cwd(), 'backups');
@@ -505,6 +506,8 @@ export const restoreBackup = async (req, res) => {
         }
       }
     });
+
+    notifyAdminSystemRestore(filename, req.user?.email || 'Super Admin');
 
     return res.json({
       success: true,

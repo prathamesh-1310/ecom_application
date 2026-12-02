@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import axios from 'axios';
-import { Lock, UserPlus, ShieldCheck } from 'lucide-react';
+import { Lock, UserPlus, ShieldCheck, Mail, RefreshCw, ArrowLeft, Clock } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 
@@ -18,6 +18,40 @@ export const Login = () => {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [loading, setLoading] = useState(false);
+
+  // OTP Registration Setup State
+  const [registerStep, setRegisterStep] = useState('details'); // 'details' | 'otp'
+  const [otp, setOtp] = useState('');
+  const [otpEmail, setOtpEmail] = useState('');
+  const [otpExpiresAt, setOtpExpiresAt] = useState(null);
+  const [secondsLeft, setSecondsLeft] = useState(0);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [resendingOtp, setResendingOtp] = useState(false);
+
+  useEffect(() => {
+    if (registerStep !== 'otp' || !otpExpiresAt) return;
+    const updateRemaining = () => {
+      const diff = Math.max(0, Math.floor((new Date(otpExpiresAt).getTime() - Date.now()) / 1000));
+      setSecondsLeft(diff);
+    };
+    updateRemaining();
+    const timer = setInterval(updateRemaining, 1000);
+    return () => clearInterval(timer);
+  }, [registerStep, otpExpiresAt]);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setResendCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendCooldown]);
+
+  const formatCountdown = (totalSeconds) => {
+    const mins = Math.floor(totalSeconds / 60);
+    const secs = totalSeconds % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  };
 
   const handleAuthSuccess = (token, user, isNewRegistration = false) => {
     login(token, user);
@@ -61,11 +95,11 @@ export const Login = () => {
     }
   };
 
-  const handleRegisterSubmit = async (e) => {
+  const handleRequestOtpSubmit = async (e) => {
     e.preventDefault();
     try {
       setLoading(true);
-      const res = await axios.post('/api/auth/register', {
+      const res = await axios.post('/api/auth/register/request-otp', {
         name,
         email,
         password,
@@ -73,12 +107,71 @@ export const Login = () => {
       });
 
       if (res.data.success) {
+        setOtpEmail(res.data.email || email.trim().toLowerCase());
+        setOtpExpiresAt(res.data.expiresAt);
+        setSecondsLeft((res.data.expiresInMinutes || 15) * 60);
+        setResendCooldown(res.data.resendCooldownSeconds || 30);
+        setOtp('');
+        setRegisterStep('otp');
+        showToast(res.data.message || 'Verification OTP sent to your email.', 'success', 'OTP Sent');
+      }
+    } catch (err) {
+      const retryAfter = err.response?.data?.retryAfterSeconds;
+      if (retryAfter) {
+        setResendCooldown(retryAfter);
+      }
+      showToast(err.response?.data?.message || 'Could not send verification OTP.', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyOtpSubmit = async (e) => {
+    e.preventDefault();
+    if (!/^\d{6}$/.test(otp.trim())) {
+      showToast('Please enter the 6-digit numeric OTP sent to your email.', 'warning', 'Invalid OTP');
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const res = await axios.post('/api/auth/register/verify-otp', {
+        email: otpEmail || email,
+        otp: otp.trim(),
+      });
+
+      if (res.data.success) {
         handleAuthSuccess(res.data.token, res.data.user, true);
       }
     } catch (err) {
-      showToast(err.response?.data?.message || 'Registration failed.', 'error');
+      showToast(err.response?.data?.message || 'OTP verification failed.', 'error', 'Verification Failed');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    try {
+      setResendingOtp(true);
+      const res = await axios.post('/api/auth/register/resend-otp', {
+        email: otpEmail || email,
+      });
+
+      if (res.data.success) {
+        setOtpExpiresAt(res.data.expiresAt);
+        setSecondsLeft((res.data.expiresInMinutes || 15) * 60);
+        setResendCooldown(res.data.resendCooldownSeconds || 30);
+        setOtp('');
+        showToast(res.data.message || 'A new OTP has been sent to your email.', 'success', 'New OTP Sent');
+      }
+    } catch (err) {
+      const retryAfter = err.response?.data?.retryAfterSeconds;
+      if (retryAfter) {
+        setResendCooldown(retryAfter);
+      }
+      showToast(err.response?.data?.message || 'Failed to resend OTP.', 'error');
+    } finally {
+      setResendingOtp(false);
     }
   };
 
@@ -99,7 +192,10 @@ export const Login = () => {
       <div className="flex bg-beige-200 p-1 rounded-lg text-xs font-semibold">
         <button
           type="button"
-          onClick={() => setMode('login')}
+          onClick={() => {
+            setMode('login');
+            setRegisterStep('details');
+          }}
           className={`flex-1 py-2 rounded-md transition-all ${
             mode === 'login' ? 'bg-onyx-900 text-gold-500 shadow' : 'text-gray-700 hover:text-onyx-900'
           }`}
@@ -183,9 +279,14 @@ export const Login = () => {
 
 
         </form>
-      ) : (
-        /* Registration Form */
-        <form onSubmit={handleRegisterSubmit} className="bg-white border border-beige-200 p-6 rounded-lg shadow-sm space-y-4 text-xs">
+      ) : registerStep === 'details' ? (
+        /* Step 1: Account Details & Request OTP */
+        <form onSubmit={handleRequestOtpSubmit} className="bg-white border border-beige-200 p-6 rounded-lg shadow-sm space-y-4 text-xs">
+          <div className="bg-beige-50 border border-gold-500/30 rounded px-3 py-2 text-[11px] text-gray-600 flex items-center gap-2">
+            <Mail className="w-4 h-4 text-gold-600 shrink-0" />
+            <span>Step 1 of 2: Enter your details to receive a 6-digit email verification OTP (valid for 15 minutes).</span>
+          </div>
+
           <div>
             <label className="block font-semibold text-gray-700 mb-1">Full Name *</label>
             <input
@@ -237,11 +338,95 @@ export const Login = () => {
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-onyx-900 text-gold-500 font-bold uppercase tracking-widest py-3 rounded hover:bg-gold-500 hover:text-onyx-950 transition-colors flex items-center justify-center gap-2"
+            className="w-full bg-onyx-900 text-gold-500 font-bold uppercase tracking-widest py-3 rounded hover:bg-gold-500 hover:text-onyx-950 transition-colors flex items-center justify-center gap-2 disabled:opacity-60"
+          >
+            <Mail className="w-4 h-4" />
+            <span>{loading ? 'Sending Verification OTP...' : 'Send Verification OTP'}</span>
+          </button>
+        </form>
+      ) : (
+        /* Step 2: Verify 6-Digit Email OTP */
+        <form onSubmit={handleVerifyOtpSubmit} className="bg-white border border-beige-200 p-6 rounded-lg shadow-sm space-y-5 text-xs">
+          <div className="flex items-center justify-between border-b border-beige-200 pb-3">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-gold-600 flex items-center gap-1.5">
+              <ShieldCheck className="w-4 h-4" />
+              Step 2 of 2: Email Verification
+            </span>
+            <button
+              type="button"
+              onClick={() => setRegisterStep('details')}
+              className="text-[11px] font-semibold text-gray-500 hover:text-onyx-900 flex items-center gap-1"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              Edit Details
+            </button>
+          </div>
+
+          <div className="bg-onyx-900 text-beige-50 p-4 rounded-lg border border-gold-500/30 space-y-2">
+            <p className="text-xs leading-relaxed">
+              We sent a 6-digit verification code to{' '}
+              <strong className="text-gold-400">{otpEmail || email}</strong>.
+            </p>
+            <div className="flex items-center justify-between pt-1 border-t border-onyx-800 text-[11px]">
+              <span className="text-gray-400 flex items-center gap-1">
+                <Clock className="w-3.5 h-3.5 text-gold-500" />
+                OTP Validity:
+              </span>
+              {secondsLeft > 0 ? (
+                <span className="font-mono font-bold text-gold-400">
+                  {formatCountdown(secondsLeft)} remaining
+                </span>
+              ) : (
+                <span className="font-semibold text-red-400">
+                  Expired (15 min limit) — Request a new OTP
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div>
+            <label className="block font-semibold text-gray-700 mb-1.5">Enter 6-Digit OTP *</label>
+            <input
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              autoFocus
+              required
+              maxLength={6}
+              value={otp}
+              onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+              placeholder="000000"
+              className="w-full bg-beige-50 border border-gray-300 rounded px-4 py-3 text-center font-mono text-xl font-bold tracking-[0.5em] text-onyx-900 focus:outline-none focus:border-gold-500"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading || secondsLeft === 0 || otp.length !== 6}
+            className="w-full bg-onyx-900 text-gold-500 font-bold uppercase tracking-widest py-3 rounded hover:bg-gold-500 hover:text-onyx-950 transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <UserPlus className="w-4 h-4" />
-            <span>{loading ? 'Creating Account...' : 'Create Account & Continue'}</span>
+            <span>{loading ? 'Verifying & Creating Account...' : 'Verify OTP & Create Account'}</span>
           </button>
+
+          <div className="pt-2 border-t border-beige-200 flex items-center justify-between">
+            <span className="text-[11px] text-gray-500">Didn&apos;t receive the code or expired?</span>
+            <button
+              type="button"
+              onClick={handleResendOtp}
+              disabled={resendingOtp || resendCooldown > 0}
+              className="text-[11px] font-bold text-gold-600 hover:text-onyx-900 disabled:text-gray-400 disabled:cursor-not-allowed flex items-center gap-1"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${resendingOtp ? 'animate-spin' : ''}`} />
+              <span>
+                {resendingOtp
+                  ? 'Sending...'
+                  : resendCooldown > 0
+                  ? `Request New OTP (${resendCooldown}s)`
+                  : 'Request New OTP'}
+              </span>
+            </button>
+          </div>
         </form>
       )}
     </div>

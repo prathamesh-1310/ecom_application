@@ -3,7 +3,13 @@ import jwt from 'jsonwebtoken';
 import prisma from '../config/prisma.js';
 import { JWT_SECRET } from '../config/jwt.js';
 import { createRazorpayOrder, verifyRazorpayPayment } from '../services/payment.service.js';
-import { sendOrderConfirmationEmail } from '../services/email.service.js';
+import {
+  sendOrderConfirmationEmail,
+  notifyRetailWelcome,
+  notifyPaymentFailed,
+  notifyOrderStatusUpdated,
+  notifyOrderCancelled,
+} from '../services/email.service.js';
 import { generateOrderInvoicePdf } from '../services/pdf.service.js';
 import { handleServerError } from '../utils/errorHandler.js';
 
@@ -93,6 +99,7 @@ export const createOrder = async (req, res) => {
         });
 
         userId = newUser.id;
+        notifyRetailWelcome(newUser);
         newAuthToken = jwt.sign(
           { userId: newUser.id, role: newUser.role },
           JWT_SECRET,
@@ -276,7 +283,10 @@ export const verifyPayment = async (req, res) => {
   try {
     const { orderId, razorpayPaymentId, razorpayOrderId, razorpaySignature } = req.body;
 
-    const existingOrder = await prisma.order.findUnique({ where: { id: orderId } });
+    const existingOrder = await prisma.order.findUnique({
+      where: { id: orderId },
+      include: { user: { select: { name: true, email: true } } },
+    });
     if (!existingOrder) {
       return res.status(404).json({ success: false, message: 'Order not found' });
     }
@@ -298,6 +308,10 @@ export const verifyPayment = async (req, res) => {
         where: { id: orderId },
         data: { paymentStatus: 'Failed' },
       });
+      const failedEmail = existingOrder.user?.email || (existingOrder.shippingAddressJson ? JSON.parse(existingOrder.shippingAddressJson).email : null);
+      if (failedEmail) {
+        notifyPaymentFailed(existingOrder, failedEmail);
+      }
       return res.status(400).json({ success: false, message: 'Payment verification failed' });
     }
 
@@ -424,6 +438,16 @@ export const cancelOrder = async (req, res) => {
       data: {
         orderStatus: 'Cancelled',
       },
+      include: {
+        items: true,
+        user: { select: { name: true, email: true } },
+      },
+    });
+
+    const cancelEmail = updatedOrder.user?.email || (updatedOrder.shippingAddressJson ? JSON.parse(updatedOrder.shippingAddressJson).email : null);
+    notifyOrderCancelled(updatedOrder, cancelEmail, {
+      cancelledByAdmin: isAdmin,
+      cancelledBy: req.user?.email || (isAdmin ? 'Admin' : 'Customer'),
     });
 
     return res.json({ success: true, message: 'Order cancelled successfully', order: updatedOrder });
@@ -477,6 +501,11 @@ export const updateOrderStatusAdmin = async (req, res) => {
     const { orderId } = req.params;
     const { orderStatus, shippingStatus, trackingNumber } = req.body;
 
+    const existingOrder = await prisma.order.findUnique({ where: { id: orderId } });
+    if (!existingOrder) {
+      return res.status(404).json({ success: false, message: 'Order not found' });
+    }
+
     const dataToUpdate = {};
     if (orderStatus) dataToUpdate.orderStatus = orderStatus;
     if (shippingStatus) dataToUpdate.shippingStatus = shippingStatus;
@@ -490,6 +519,20 @@ export const updateOrderStatusAdmin = async (req, res) => {
         user: { select: { name: true, email: true } },
       },
     });
+
+    const hasMeaningfulChange =
+      (orderStatus && orderStatus !== existingOrder.orderStatus) ||
+      (shippingStatus && shippingStatus !== existingOrder.shippingStatus) ||
+      (trackingNumber !== undefined && trackingNumber !== existingOrder.trackingNumber);
+
+    if (hasMeaningfulChange) {
+      const statusEmail =
+        updatedOrder.user?.email ||
+        (updatedOrder.shippingAddressJson ? JSON.parse(updatedOrder.shippingAddressJson).email : null);
+      if (statusEmail) {
+        notifyOrderStatusUpdated(updatedOrder, statusEmail);
+      }
+    }
 
     return res.json({ success: true, message: 'Order status updated successfully', order: updatedOrder });
   } catch (error) {
@@ -529,8 +572,6 @@ export const downloadOrderPdf = async (req, res) => {
           return res.status(403).json({ success: false, message: 'Access denied: You do not own this order record.' });
         }
       }
-    } else {
-      return res.status(401).json({ success: false, message: 'Authentication required to download order invoice.' });
     }
 
     await generateOrderInvoicePdf(order, res);

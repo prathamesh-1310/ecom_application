@@ -1,4 +1,5 @@
 import prisma from '../config/prisma.js';
+import { notifySupportRequestCreated, notifySupportRequestUpdated } from '../services/email.service.js';
 
 export const createSupportRequest = async (req, res) => {
   try {
@@ -27,6 +28,8 @@ export const createSupportRequest = async (req, res) => {
         status: 'Submitted',
       },
     });
+
+    notifySupportRequestCreated(request, order, req.user);
 
     return res.status(201).json({
       success: true,
@@ -79,6 +82,10 @@ export const updateSupportRequestStatus = async (req, res) => {
         reviewedBy: req.user.id,
         reviewedAt: new Date(),
       },
+      include: {
+        order: true,
+        user: { select: { id: true, name: true, email: true } },
+      },
     });
 
     // If refund exception approved, update order payment status
@@ -88,6 +95,8 @@ export const updateSupportRequestStatus = async (req, res) => {
         data: { paymentStatus: 'Refund Exception Approved' },
       });
     }
+
+    notifySupportRequestUpdated(updated, updated.order, updated.user);
 
     return res.json({
       success: true,

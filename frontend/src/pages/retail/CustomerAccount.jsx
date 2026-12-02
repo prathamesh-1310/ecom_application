@@ -6,7 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 
 export const CustomerAccount = () => {
-  const { user } = useAuth();
+  const { user, token } = useAuth();
   const { showToast } = useToast();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -154,7 +154,7 @@ export const CustomerAccount = () => {
 
                   <div className="flex items-center gap-2">
                     <a
-                      href={`/api/orders/${ord.id}/pdf`}
+                      href={`/api/orders/${ord.id}/pdf${token ? `?token=${encodeURIComponent(token)}` : ''}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-xs bg-onyx-900 text-gold-400 hover:bg-gold-500 hover:text-onyx-950 font-bold px-3 py-1.5 rounded transition-all shadow flex items-center gap-1.5"

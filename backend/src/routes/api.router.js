@@ -1,6 +1,9 @@
 import express from 'express';
 import {
   registerRetail,
+  requestRetailOtp,
+  resendRetailOtp,
+  verifyRetailOtp,
   registerB2B,
   login,
   getProfile,
@@ -58,12 +61,14 @@ import {
   restoreBackup,
   deleteBackup,
 } from '../controllers/backup.controller.js';
-import { authenticateToken, requireRole, requireApprovedB2B } from '../middlewares/auth.middleware.js';
+import { authenticateToken, optionalAuthenticateToken, requireRole, requireApprovedB2B } from '../middlewares/auth.middleware.js';
 import { upload } from '../middlewares/upload.middleware.js';
 
 import {
   validate,
   registerSchema,
+  verifyOtpSchema,
+  resendOtpSchema,
   registerB2BSchema,
   loginSchema,
   addressSchema,
@@ -81,6 +86,9 @@ const router = express.Router();
 
 // Auth Routes (Strict Rate Limiting: 5 attempts / 15 min)
 router.post('/auth/register', authLimiter, validate(registerSchema), registerRetail);
+router.post('/auth/register/request-otp', otpLimiter, validate(registerSchema), requestRetailOtp);
+router.post('/auth/register/resend-otp', otpLimiter, validate(resendOtpSchema), resendRetailOtp);
+router.post('/auth/register/verify-otp', otpLimiter, validate(verifyOtpSchema), verifyRetailOtp);
 router.post('/auth/register-b2b', authLimiter, validate(registerB2BSchema), registerB2B);
 router.post('/auth/login', authLimiter, validate(loginSchema), login);
 router.get('/auth/profile', authenticateToken, getProfile);
@@ -117,7 +125,7 @@ router.delete('/cart/items/:itemId', removeCartItem);
 router.post('/orders/checkout', paidApiLimiter, validate(createOrderSchema), createOrder);
 router.post('/orders/verify-payment', paidApiLimiter, verifyPayment);
 router.get('/orders/my-orders', authenticateToken, getMyOrders);
-router.get('/orders/:id/pdf', paidApiLimiter, authenticateToken, downloadOrderPdf);
+router.get('/orders/:id/pdf', paidApiLimiter, optionalAuthenticateToken, downloadOrderPdf);
 router.get('/orders/:orderId', authenticateToken, getOrderById);
 router.post('/orders/:orderId/cancel', authenticateToken, cancelOrder);
 

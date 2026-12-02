@@ -1,4 +1,5 @@
 import prisma from '../config/prisma.js';
+import { notifyAdminLowStock } from '../services/email.service.js';
 
 export const getProducts = async (req, res) => {
   try {
@@ -190,6 +191,11 @@ export const updateProduct = async (req, res) => {
       images,
     } = req.body;
 
+    const existingProduct = await prisma.product.findUnique({
+      where: { id },
+      select: { stock: true },
+    });
+
     const data = {};
     if (categoryId) data.categoryId = categoryId;
     if (subcategoryId !== undefined) data.subcategoryId = subcategoryId || null;
@@ -241,6 +247,10 @@ export const updateProduct = async (req, res) => {
         images: true,
       },
     });
+
+    if (stock !== undefined && Number(stock) <= 10 && existingProduct && existingProduct.stock > 10) {
+      notifyAdminLowStock(product, existingProduct.stock);
+    }
 
     return res.json({ success: true, product });
   } catch (error) {

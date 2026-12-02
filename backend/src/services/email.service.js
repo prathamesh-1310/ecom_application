@@ -1,82 +1,271 @@
 import nodemailer from 'nodemailer';
+import prisma from '../config/prisma.js';
+import {
+  buildRegistrationOtpEmail,
+  buildRetailWelcomeEmail,
+  buildB2BApplicationReceivedEmail,
+  buildB2BStatusUpdatedEmail,
+  buildOrderConfirmationEmail,
+  buildPaymentFailedEmail,
+  buildOrderStatusUpdatedEmail,
+  buildOrderCancelledEmail,
+  buildSupportRequestCreatedEmail,
+  buildSupportRequestUpdatedEmail,
+  buildAdminNewOrderEmail,
+  buildAdminNewB2BApplicationEmail,
+  buildAdminNewSupportRequestEmail,
+  buildAdminOrderCancelledEmail,
+  buildAdminLowStockEmail,
+  buildAdminSystemRestoreEmail,
+} from './emailTemplates.js';
+
+let cachedTransporter = null;
+let cachedConfigKey = null;
 
 const getTransporter = () => {
-  if (process.env.SMTP_USER && process.env.SMTP_PASS) {
-    return nodemailer.createTransport({
-      host: process.env.SMTP_HOST || 'smtp.gmail.com',
-      port: Number(process.env.SMTP_PORT) || 587,
-      secure: false,
-      auth: {
-        user: process.env.SMTP_USER,
-        pass: process.env.SMTP_PASS,
-      },
-    });
+  const user = (process.env.SMTP_USER || '').trim();
+  const rawPass = (process.env.SMTP_PASS || '').trim();
+  const pass = rawPass.replace(/\s+/g, '');
+  const host = (process.env.SMTP_HOST || 'smtp.gmail.com').trim();
+  const port = Number(process.env.SMTP_PORT) || 587;
+
+  if (!user || !pass) {
+    return null;
   }
-  return null;
+
+  const configKey = `${host}:${port}:${user}:${pass.length}`;
+  if (cachedTransporter && cachedConfigKey === configKey) {
+    return cachedTransporter;
+  }
+
+  cachedTransporter = nodemailer.createTransport({
+    host,
+    port,
+    secure: port === 465,
+    pool: true,
+    maxConnections: 3,
+    auth: {
+      user,
+      pass,
+    },
+  });
+  cachedConfigKey = configKey;
+
+  return cachedTransporter;
+};
+
+export const verifySmtpConnection = async () => {
+  const transporter = getTransporter();
+  if (!transporter) {
+    return { configured: false, success: false, message: 'SMTP credentials not configured' };
+  }
+  try {
+    await transporter.verify();
+    return { configured: true, success: true, message: 'Gmail SMTP connection verified' };
+  } catch (error) {
+    return { configured: true, success: false, message: error.message };
+  }
 };
 
 export const sendEmail = async ({ to, subject, html, text }) => {
+  if (!to || (Array.isArray(to) && to.length === 0)) {
+    return { success: false, skipped: true, reason: 'No recipient email provided' };
+  }
+
+  const recipients = Array.isArray(to) ? to.filter(Boolean).join(', ') : to;
   const transporter = getTransporter();
-  
+
   if (!transporter) {
     console.log(`\n================= [EMAIL MOCK NOTIFICATION] =================`);
-    console.log(`TO: ${to}`);
+    console.log(`TO: ${recipients}`);
     console.log(`SUBJECT: ${subject}`);
     console.log(`BODY: ${text || 'HTML Content Sent'}`);
     console.log(`=============================================================\n`);
     return { mock: true, success: true };
   }
 
+  const fromName = (process.env.SMTP_FROM_NAME || 'AURELIA Fine Piercing Jewelry').trim();
+  const fromEmail = process.env.SMTP_USER.trim();
+
   try {
     const info = await transporter.sendMail({
-      from: `"Piercing Jewelry Store" <${process.env.SMTP_USER}>`,
-      to,
+      from: `"${fromName}" <${fromEmail}>`,
+      to: recipients,
       subject,
-      text: text || 'Please open email in HTML viewer',
+      text: text || 'Please open this email in an HTML-capable email client.',
       html,
     });
+    console.log(`[Email Sent] "${subject}" -> ${recipients} (messageId: ${info.messageId})`);
     return { success: true, messageId: info.messageId };
   } catch (error) {
-    console.error('Email sending error:', error.message);
+    console.error(`[Email Error] Failed sending "${subject}" to ${recipients}:`, error.message);
     return { success: false, error: error.message };
   }
 };
 
-const escapeHtml = (str) => {
-  if (typeof str !== 'string') return str;
-  return str.replace(/[&<>"']/g, (match) => {
-    const escapes = {
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#39;',
-    };
-    return escapes[match];
+const getAdminRecipients = async () => {
+  const recipients = new Set();
+
+  const configuredAdmin = (process.env.ADMIN_NOTIFICATION_EMAIL || process.env.SMTP_USER || '').trim();
+  if (configuredAdmin) {
+    configuredAdmin
+      .split(',')
+      .map((email) => email.trim())
+      .filter(Boolean)
+      .forEach((email) => recipients.add(email));
+  }
+
+  try {
+    const admins = await prisma.user.findMany({
+      where: { role: 'SUPER_ADMIN' },
+      select: { email: true },
+    });
+    for (const admin of admins) {
+      if (admin.email && !admin.email.endsWith('@brandname.com') && !admin.email.endsWith('@example.com')) {
+        recipients.add(admin.email);
+      }
+    }
+  } catch {
+    // Fallback silently to configured admin email
+  }
+
+  return Array.from(recipients);
+};
+
+const safeDispatch = async (label, taskFn) => {
+  try {
+    return await taskFn();
+  } catch (error) {
+    console.error(`[Notification Error: ${label}]`, error.message);
+    return { success: false, error: error.message };
+  }
+};
+
+/* ============================================================================
+ * PUBLIC NOTIFICATION METHODS FOR MAJOR APPLICATION ACTIONS
+ * ========================================================================== */
+
+export const sendRegistrationOtpEmail = async ({ name, email, otp, expiresInMinutes = 15, isResend = false }) => {
+  if (!email || !otp) return { skipped: true };
+  const template = buildRegistrationOtpEmail({ name, email, otp, expiresInMinutes, isResend });
+  return sendEmail({ to: email, ...template });
+};
+
+export const notifyRetailWelcome = (user) =>
+  safeDispatch('RetailWelcome', async () => {
+    if (!user?.email) return { skipped: true };
+    const template = buildRetailWelcomeEmail({ user });
+    return sendEmail({ to: user.email, ...template });
   });
-};
 
-export const sendOrderConfirmationEmail = async (order, userEmail) => {
-  const safeOrderNumber = escapeHtml(order.orderNumber);
-  const safePolicyVersion = escapeHtml(order.policyVersion || '1.0');
-  const subject = `Order Confirmation #${safeOrderNumber} - Strict Policy Notice`;
-  const html = `
-    <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #FAF8F5; padding: 30px; border: 1px solid #E2D9CC;">
-      <h2 style="color: #111111; font-family: Georgia, serif; text-align: center; letter-spacing: 1px;">PIERCING JEWELRY STORE</h2>
-      <hr style="border: 0; border-top: 1px solid #C9A96E; margin: 20px 0;" />
-      <h3 style="color: #111111;">Thank you for your order!</h3>
-      <p style="color: #444;">Order Number: <strong>${safeOrderNumber}</strong></p>
-      <p style="color: #444;">Total Amount: <strong>₹${order.totalAmount.toFixed(2)}</strong></p>
-      
-      <div style="background: #111111; color: #FAF8F5; padding: 15px; border-radius: 4px; margin: 25px 0;">
-        <h4 style="color: #C9A96E; margin-top: 0;">NO RETURN & NO REFUND POLICY NOTICE</h4>
-        <p style="font-size: 13px; line-height: 1.5; margin-bottom: 0;">
-          All purchases are final. Piercing products cannot be returned, exchanged, or refunded after order placement, except where required by law or approved by admin as an exceptional case.
-        </p>
-      </div>
+export const notifyB2BRegistered = (user, application) =>
+  safeDispatch('B2BRegistered', async () => {
+    const tasks = [];
+    if (user?.email) {
+      const applicantMail = buildB2BApplicationReceivedEmail({ user, application });
+      tasks.push(sendEmail({ to: user.email, ...applicantMail }));
+    }
 
-      <p style="font-size: 12px; color: #777; text-align: center;">Accepted Policy Version: ${safePolicyVersion} at ${new Date(order.policyAcceptedAt).toLocaleString()}</p>
-    </div>
-  `;
-  return sendEmail({ to: userEmail, subject, html });
-};
+    const adminEmails = await getAdminRecipients();
+    if (adminEmails.length > 0) {
+      const adminMail = buildAdminNewB2BApplicationEmail({ user, application });
+      tasks.push(sendEmail({ to: adminEmails, ...adminMail }));
+    }
+
+    return Promise.all(tasks);
+  });
+
+export const notifyB2BStatusUpdated = (user, application) =>
+  safeDispatch('B2BStatusUpdated', async () => {
+    if (!user?.email) return { skipped: true };
+    const template = buildB2BStatusUpdatedEmail({ user, application });
+    return sendEmail({ to: user.email, ...template });
+  });
+
+export const sendOrderConfirmationEmail = (order, userEmail) =>
+  safeDispatch('OrderConfirmation', async () => {
+    const tasks = [];
+    if (userEmail) {
+      const customerMail = buildOrderConfirmationEmail({ order });
+      tasks.push(sendEmail({ to: userEmail, ...customerMail }));
+    }
+
+    const adminEmails = await getAdminRecipients();
+    if (adminEmails.length > 0) {
+      const adminMail = buildAdminNewOrderEmail({ order, customerEmail: userEmail });
+      tasks.push(sendEmail({ to: adminEmails, ...adminMail }));
+    }
+
+    return Promise.all(tasks);
+  });
+
+export const notifyPaymentFailed = (order, userEmail) =>
+  safeDispatch('PaymentFailed', async () => {
+    if (!userEmail) return { skipped: true };
+    const template = buildPaymentFailedEmail({ order });
+    return sendEmail({ to: userEmail, ...template });
+  });
+
+export const notifyOrderStatusUpdated = (order, userEmail) =>
+  safeDispatch('OrderStatusUpdated', async () => {
+    if (!userEmail) return { skipped: true };
+    const template = buildOrderStatusUpdatedEmail({ order });
+    return sendEmail({ to: userEmail, ...template });
+  });
+
+export const notifyOrderCancelled = (order, userEmail, { cancelledByAdmin = false, cancelledBy = 'Customer' } = {}) =>
+  safeDispatch('OrderCancelled', async () => {
+    const tasks = [];
+    if (userEmail) {
+      const customerMail = buildOrderCancelledEmail({ order, cancelledByAdmin });
+      tasks.push(sendEmail({ to: userEmail, ...customerMail }));
+    }
+
+    const adminEmails = await getAdminRecipients();
+    if (adminEmails.length > 0) {
+      const adminMail = buildAdminOrderCancelledEmail({ order, customerEmail: userEmail, cancelledBy });
+      tasks.push(sendEmail({ to: adminEmails, ...adminMail }));
+    }
+
+    return Promise.all(tasks);
+  });
+
+export const notifySupportRequestCreated = (request, order, user) =>
+  safeDispatch('SupportRequestCreated', async () => {
+    const tasks = [];
+    if (user?.email) {
+      const customerMail = buildSupportRequestCreatedEmail({ request, order, user });
+      tasks.push(sendEmail({ to: user.email, ...customerMail }));
+    }
+
+    const adminEmails = await getAdminRecipients();
+    if (adminEmails.length > 0) {
+      const adminMail = buildAdminNewSupportRequestEmail({ request, order, user });
+      tasks.push(sendEmail({ to: adminEmails, ...adminMail }));
+    }
+
+    return Promise.all(tasks);
+  });
+
+export const notifySupportRequestUpdated = (request, order, user) =>
+  safeDispatch('SupportRequestUpdated', async () => {
+    if (!user?.email) return { skipped: true };
+    const template = buildSupportRequestUpdatedEmail({ request, order, user });
+    return sendEmail({ to: user.email, ...template });
+  });
+
+export const notifyAdminLowStock = (product, previousStock) =>
+  safeDispatch('AdminLowStock', async () => {
+    const adminEmails = await getAdminRecipients();
+    if (adminEmails.length === 0) return { skipped: true };
+    const template = buildAdminLowStockEmail({ product, previousStock });
+    return sendEmail({ to: adminEmails, ...template });
+  });
+
+export const notifyAdminSystemRestore = (filename, restoredBy) =>
+  safeDispatch('AdminSystemRestore', async () => {
+    const adminEmails = await getAdminRecipients();
+    if (adminEmails.length === 0) return { skipped: true };
+    const template = buildAdminSystemRestoreEmail({ filename, restoredBy });
+    return sendEmail({ to: adminEmails, ...template });
+  });
